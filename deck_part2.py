@@ -3,103 +3,29 @@ from effects import extra_effects
 
 class DJDeckPart2:
     def redraw_waveform(self):
-        self.wave_canvas.delete("all")
-        w = max(10, self.wave_canvas.winfo_width())
-        h = self.wave_height
-        mid_y = h // 2
-        self.wave_canvas.create_line(0, mid_y, w, mid_y, fill="#24242e")
-
-        if self.waveform_peaks is None:
-            self.wave_canvas.create_text(w // 2, mid_y, text="Load track or double-click in DJ Crate",
-                                         fill="#555566", font=("Arial", 7))
-            return
-
-        total_len = max(1, len(self.processed_samples))
-
-        if self.loop_active:
-            lx1 = int((self.loop_start_sample / total_len) * w)
-            lx2 = int((self.loop_end_sample / total_len) * w)
-            self.wave_canvas.create_rectangle(lx1, 0, lx2, h, fill="#143d29", outline="#00ff88")
-
-        bins = len(self.waveform_peaks)
-        bar_w = w / float(bins)
-        for i, amp in enumerate(self.waveform_peaks):
-            x = i * bar_w
-            bar_h = max(2, int(amp * (mid_y - 2)))
-            col = self.waveform_colors[i] if self.waveform_colors else self.accent_color
-            self.wave_canvas.create_line(
-                x, mid_y - bar_h, x, mid_y + bar_h,
-                fill=col, width=max(1, int(bar_w)), tags=("wave_bar", f"bar_{i}")
-            )
-
-        total_sec = total_len / float(SAMPLE_RATE)
-        if self.effective_bpm > 0 and total_sec > 0:
-            sec_per_32_beats = 32.0 * (60.0 / self.effective_bpm)
-            t = sec_per_32_beats
-            while t < total_sec:
-                gx = int((t / total_sec) * w)
-                self.wave_canvas.create_line(gx, 0, gx, h, fill="#30303e", width=1)
-                t += sec_per_32_beats
-
-        cue_tags = ["IN", "BLD", "DRP", "OUT"]
-        cue_cols = ["#00d4ff", "#ff8800", "#ff3355", "#b366ff"]
-        for idx, ratio in enumerate(self.cue_ratios[:4]):
-            if ratio is None:
-                continue
-            cx = int(ratio * w)
-            self.wave_canvas.create_line(cx, 0, cx, h, fill=cue_cols[idx], width=1, dash=(2, 2))
-            self.wave_canvas.create_text(cx + 8, 6, text=cue_tags[idx], fill=cue_cols[idx], font=("Arial", 5, "bold"))
-
-        self.wave_canvas.create_line(0, 0, 0, h, fill="#ffffff", width=2, tags="playhead")
+        # The skin reads waveform_peaks and cue_ratios directly.
         self.update_visual_progress()
 
 
+
     def update_visual_progress(self):
-        if self.processed_samples is None or len(self.processed_samples) == 0:
-            self._draw_vu(0.0)
+        if self.processed_samples is None or not len(self.processed_samples):
+            self.vu_level = 0.0
             return
-
-        ratio = self._current_progress_ratio()
-        w = max(10, self.wave_canvas.winfo_width())
-        h = self.wave_height
-        cur_x = int(ratio * w)
-        self.wave_canvas.coords("playhead", cur_x, 0, cur_x, h)
-
-        total_sec = len(self.processed_samples) / float(SAMPLE_RATE)
-        self.time_label.config(text=f"{format_time(ratio * total_sec)} / {format_time(total_sec)}")
-
+        idx = self._current_sample_index()
+        total = len(self.processed_samples) / SAMPLE_RATE
+        self.time_label.config(text=f"{format_time(idx / SAMPLE_RATE)} / {format_time(total)}")
         if self.is_playing and not self.is_paused:
-            self.jog_angle = (self.jog_angle + 10.0 * self.pitch_ratio) % 360
-            self._draw_jog_wheel()
-
-            idx = self._current_sample_index()
-            window = self.processed_samples[idx:min(len(self.processed_samples), idx + 1024)]
-            rms = float(np.sqrt(np.mean((window / 32768.0) ** 2))) if len(window) > 0 else 0.0
-            self._draw_vu(min(1.0, rms * 2.5 * self.effective_gain))
+            self.jog_angle = (self.jog_angle + 10 * self.pitch_ratio) % 360
+            segment = self.processed_samples[idx:idx+1024]
+            self.vu_level = min(1., float(np.sqrt(np.mean((segment / 32768.) ** 2))) * 2.5 * self.effective_gain) if len(segment) else 0.
         else:
-            self._draw_vu(0.0)
+            self.vu_level = 0.
 
 
-    def _draw_vu(self, level: float):
-        self.vu_canvas.delete("all")
-        h = 54
-        fill_h = int(level * h)
-        if fill_h <= 0:
-            return
-        color = "#00ff88" if level < 0.72 else ("#ffcc00" if level < 0.90 else "#ff3355")
-        self.vu_canvas.create_rectangle(1, h - fill_h, 8, h, fill=color, outline="")
 
 
-    def on_waveform_click(self, event):
-        if self.processed_samples is None:
-            return
-        if self.loop_active:
-            self.loop_active = False
-            self.exit_loop_btn.config(bg="#444452", fg="white")
-        w = max(1, self.wave_canvas.winfo_width())
-        ratio = max(0.0, min(0.995, event.x / float(w)))
-        self.seek_to_ratio(ratio)
-        self.redraw_waveform()
+
 
 
     def seek_to_ratio(self, ratio: float):
@@ -183,9 +109,9 @@ class DJDeckPart2:
             fname = os.path.basename(path)
             saved = db.get(os.path.abspath(path), db.get(fname))
             if saved and "cues" in saved and len(saved["cues"]) >= 4:
-                self.cue_ratios = (saved["cues"] + [None] * 16)[:16]
+                self.cue_ratios = (saved["cues"] + [None] * 64)[:64]
             else:
-                self.cue_ratios = smart_cues + [None] * 12
+                self.cue_ratios = smart_cues + [None] * 60
 
             db[os.path.abspath(path)] = {
                 "cues": self.cue_ratios,
@@ -231,9 +157,9 @@ class DJDeckPart2:
             name = fname if len(fname) <= 22 else fname[:19] + "..."
             self.track_label.config(text=name)
             self.update_callback()
-            self.frame.after(0, self.redraw_waveform)
+            self.root.after(0, self.redraw_waveform)
             if auto_play:
-                self.frame.after(50, lambda: self.play_pause() if generation == self._load_generation and not self.is_playing else None)
+                self.root.after(50, lambda: self.play_pause() if generation == self._load_generation and not self.is_playing else None)
         except Exception as e:
             self.track_label.config(text=f"Error: {e}")
 
@@ -314,8 +240,8 @@ class DJDeckPart2:
 
     def schedule_dsp(self):
         if self._dsp_timer is not None:
-            self.frame.after_cancel(self._dsp_timer)
-        self._dsp_timer = self.frame.after(250, self._scheduled_dsp)
+            self.root.after_cancel(self._dsp_timer)
+        self._dsp_timer = self.root.after(250, self._scheduled_dsp)
 
 
     def _scheduled_dsp(self):

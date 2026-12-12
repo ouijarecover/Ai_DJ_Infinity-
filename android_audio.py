@@ -45,7 +45,7 @@ class AndroidOutput:
             self.delete(builder)
         try:
             if self.channels(self.handle)!=2 or self.format(self.handle)!=2:
-                raise RuntimeError('AAudio: stereo float32 output is unavailable')
+                raise RuntimeError('AAudio: stereo float32 is unavailable')
             self.engine.output_rate=self.rate(self.handle)
             self.engine._fraction=0.0
             self.check(self.start_native(self.handle))

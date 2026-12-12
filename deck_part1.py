@@ -1,8 +1,10 @@
 from common import *
+from control_state import ControlState, ValueControl
 from effects import extra_effects
 
 class DJDeckPart1:
     def __init__(self, parent, channel_id, title, accent_color, update_callback, sync_callback, log_callback, grab_callback):
+        self.root = parent
         self.channel = pygame.mixer.Channel(channel_id)
         self.title = title
         self.accent_color = accent_color
@@ -66,243 +68,27 @@ class DJDeckPart1:
         self.play_start_time = 0.0
         self.play_offset_samples = 0
         self.set_cue_mode = False
-        self.cue_ratios = [0.0, 0.25, 0.50, 0.75] + [None] * 12
-
-        # UI Frame
-        self.frame = tk.Frame(parent, bg="#1e1e24", bd=2, relief="ridge", padx=5, pady=3)
-
-        # Header
-        header = tk.Frame(self.frame, bg="#1e1e24")
-        header.pack(fill="x")
-        tk.Label(header, text=title, font=("Arial", 10, "bold"), fg=accent_color, bg="#1e1e24").pack(side="left")
-
-        self.key_badge = tk.Label(header, text="KEY: --", font=("Arial", 7, "bold"), fg="#121216", bg="#ffcc00", padx=3)
-        self.key_badge.pack(side="left", padx=2)
-
-        self.energy_badge = tk.Label(header, text="⚡E-", font=("Arial", 7, "bold"), fg="white", bg="#33333d", padx=3)
-        self.energy_badge.pack(side="left", padx=1)
-
-        self.keylock_btn = tk.Button(header, text="KL", bg="#2b2b36", fg="#cccccc", font=("Arial", 6, "bold"),
-                                     command=self.toggle_key_lock)
-        self.keylock_btn.pack(side="left", padx=1)
-
-        tk.Button(header, text="-1", bg="#2b2b36", fg="white", font=("Arial", 6, "bold"),
-                  command=lambda: self.shift_semitone(-1)).pack(side="left", padx=1)
-        tk.Button(header, text="+1", bg="#2b2b36", fg="white", font=("Arial", 6, "bold"),
-                  command=lambda: self.shift_semitone(1)).pack(side="left", padx=1)
-
-        self.pfl_btn = tk.Button(header, text="PFL", bg="#2b2b36", fg="#00d4ff", font=("Arial", 6, "bold"),
-                                 command=self.toggle_pfl)
-        self.pfl_btn.pack(side="left", padx=1)
-
-        self.slip_btn = tk.Button(header, text="SLIP", bg="#2b2b36", fg="#ffcc00", font=("Arial", 6, "bold"),
-                                  command=self.toggle_slip_mode)
-        self.slip_btn.pack(side="left", padx=1)
-
-        self.bpm_label = tk.Label(header, text="--.- BPM", font=("Arial", 8, "bold"), fg="#00ff88", bg="#1e1e24")
-        self.bpm_label.pack(side="right")
-
-        # Track Info + Timecode
-        info_row = tk.Frame(self.frame, bg="#121216", padx=4, pady=1)
-        info_row.pack(fill="x", pady=1)
-        self.track_label = tk.Label(info_row, text="No track loaded", font=("Arial", 7),
-                                    fg="#cccccc", bg="#121216", anchor="w")
-        self.track_label.pack(side="left", expand=True, fill="x")
-        self.time_label = tk.Label(info_row, text="00:00 / 00:00", font=("Consolas", 7, "bold"),
-                                   fg="#ffffff", bg="#121216")
-        self.time_label.pack(side="right")
-
-        # Overview RGB Waveform
+        self.cue_ratios = [0.0, 0.25, 0.50, 0.75] + [None] * 60
         self.wave_height = 26
-        self.wave_canvas = tk.Canvas(self.frame, height=self.wave_height, bg="#0e0e12",
-                                     highlightthickness=1, highlightbackground="#33333d", cursor="")
-        self.wave_canvas.pack(fill="x", pady=1)
-        self.wave_canvas.bind("<Button-1>", self.on_waveform_click)
-        self.wave_canvas.bind("<Configure>", lambda e: self.redraw_waveform())
-
-        # Top Controls: Load/Play | Jog Wheel | Sync/Brake/FX
-        deck_top = tk.Frame(self.frame, bg="#1e1e24")
-        deck_top.pack(fill="x", pady=1)
-
-        left_ctrl = tk.Frame(deck_top, bg="#1e1e24")
-        left_ctrl.pack(side="left", expand=True, fill="both", padx=(0, 3))
-
-        load_stem_row = tk.Frame(left_ctrl, bg="#1e1e24")
-        load_stem_row.pack(fill="x", pady=(0, 2))
-        tk.Button(load_stem_row, text=" Load", command=self.load_track,
-                  bg="#33333d", fg="white", font=("Arial", 7, "bold"), pady=1).pack(side="left", expand=True, fill="x", padx=(0, 1))
-        self.stem_btn = tk.Button(load_stem_row, text="STEM: FULL", command=self.cycle_stem_mode,
-                                  bg="#2b2b36", fg="#00d4ff", font=("Arial", 6, "bold"), pady=1)
-        self.stem_btn.pack(side="left", padx=1)
-        tk.Button(load_stem_row, text=" GRAB", command=self.grab_loop_to_sampler,
-                  bg="#6f42c1", fg="white", font=("Arial", 6, "bold"), pady=1).pack(side="right", padx=(1, 0))
-
-        t_row = tk.Frame(left_ctrl, bg="#1e1e24")
-        t_row.pack(fill="x")
-        self.play_btn = tk.Button(t_row, text="▶ PLAY", command=self.play_pause,
-                                  bg="#28a745", fg="white", font=("Arial", 8, "bold"), height=1)
-        self.play_btn.pack(side="left", expand=True, fill="x", padx=(0, 1))
-        tk.Button(t_row, text="⏹", command=self.stop, width=2,
-                  bg="#dc3545", fg="white", font=("Arial", 8, "bold"), height=1).pack(side="right")
-
-        # Jog Wheel
         self.jog_size = 38
-        self.jog_canvas = tk.Canvas(deck_top, width=self.jog_size, height=self.jog_size,
-                                    bg="#1e1e24", highlightthickness=0, cursor="")
-        self.jog_canvas.pack(side="left", padx=2)
-        self.jog_canvas.bind("<Button-1>", self._on_jog_press)
-        self.jog_canvas.bind("<B1-Motion>", self._on_jog_drag)
-        self.jog_canvas.bind("<ButtonRelease-1>", self._on_jog_release)
-        self._draw_jog_wheel()
-
-        # Right Column: SYNC + BRAKE/SPIN + FX
-        right_ctrl = tk.Frame(deck_top, bg="#1e1e24")
-        right_ctrl.pack(side="right", expand=True, fill="both", padx=(3, 0))
-
-        top_r = tk.Frame(right_ctrl, bg="#1e1e24")
-        top_r.pack(fill="x", pady=(0, 1))
-        self.sync_btn = tk.Button(top_r, text=" SYNC", command=lambda: self.sync_callback(self),
-                                  bg="#00a896", fg="white", font=("Arial", 7, "bold"), pady=1)
-        self.sync_btn.pack(side="left", expand=True, fill="x", padx=(0, 1))
-        tk.Button(top_r, text="⏹BRK", command=self.trigger_vinyl_brake,
-                  bg="#444452", fg="#ff8800", font=("Arial", 6, "bold"), pady=1).pack(side="left", padx=1)
-        tk.Button(top_r, text="⏪SPN", command=self.trigger_spinback,
-                  bg="#444452", fg="#ffcc00", font=("Arial", 6, "bold"), pady=1).pack(side="left", padx=1)
-        self.kill_btn = tk.Button(top_r, text="KILL B", bg="#2b2b36", fg="#ff6666", font=("Arial", 6, "bold"),
-                                  pady=1, command=self.toggle_bass_kill)
-        self.kill_btn.pack(side="right", padx=(1, 0))
-
-        fx_row = tk.Frame(right_ctrl, bg="#1e1e24")
-        fx_row.pack(fill="x")
-        self.echo_btn = tk.Button(fx_row, text="ECHO", bg="#2b2b36", fg="#cccccc", font=("Arial", 6, "bold"),
-                                  command=self.toggle_echo)
-        self.echo_btn.pack(side="left", expand=True, fill="x", padx=(0, 1))
-        self.reverb_btn = tk.Button(fx_row, text="VERB", bg="#2b2b36", fg="#cccccc", font=("Arial", 6, "bold"),
-                                    command=self.toggle_reverb)
-        self.reverb_btn.pack(side="left", expand=True, fill="x", padx=1)
-        self.gate_btn = tk.Button(fx_row, text="GATE", bg="#2b2b36", fg="#cccccc", font=("Arial", 6, "bold"),
-                                  command=self.toggle_gate)
-        self.gate_btn.pack(side="left", expand=True, fill="x", padx=1)
-        self.crush_btn = tk.Button(fx_row, text="CRSH", bg="#2b2b36", fg="#cccccc", font=("Arial", 6, "bold"),
-                                   command=self.toggle_crush)
-        self.crush_btn.pack(side="left", expand=True, fill="x", padx=1)
-        self.flange_btn = tk.Button(fx_row, text="FLNG", bg="#2b2b36", fg="#cccccc", font=("Arial", 6, "bold"),
-                                    command=self.toggle_flange)
-        self.flange_btn.pack(side="right", expand=True, fill="x", padx=(1, 0))
-
-        # Beat Jump + Auto-Loop + 1/2x 2x + 4 Smart Phrase Cues (IN, BLD, DRP, OUT)
-        loop_cue_row = tk.Frame(self.frame, bg="#18181d", padx=2, pady=1)
-        loop_cue_row.pack(fill="x", pady=1)
-
-        tk.Button(loop_cue_row, text="◀4B", bg="#2b2b36", fg="#00d4ff", font=("Arial", 6, "bold"),
-                  command=lambda: self.beat_jump(-4)).pack(side="left", padx=1)
-        tk.Button(loop_cue_row, text="4B▶", bg="#2b2b36", fg="#00d4ff", font=("Arial", 6, "bold"),
-                  command=lambda: self.beat_jump(4)).pack(side="left", padx=(0, 2))
-
-        for beats in (2, 4, 8):
-            tk.Button(loop_cue_row, text=f"{beats}B", bg="#2b2b36", fg="#00ff88", font=("Arial", 6, "bold"),
-                      command=lambda b=beats: self.start_beat_loop(b)).pack(side="left", padx=1)
-        tk.Button(loop_cue_row, text="½", bg="#2b2b36", fg="#ffcc00", font=("Arial", 6, "bold"),
-                  command=lambda: self.scale_active_loop(0.5)).pack(side="left", padx=1)
-        tk.Button(loop_cue_row, text="2x", bg="#2b2b36", fg="#ffcc00", font=("Arial", 6, "bold"),
-                  command=lambda: self.scale_active_loop(2.0)).pack(side="left", padx=1)
-        self.exit_loop_btn = tk.Button(loop_cue_row, text="X", bg="#444452", fg="white", font=("Arial", 6, "bold"),
-                                       command=self.exit_loop)
-        self.exit_loop_btn.pack(side="left", padx=(1, 3))
-
-        self.set_btn = tk.Button(loop_cue_row, text="SET", bg="#444452", fg="white", font=("Arial", 6, "bold"),
-                                 command=self.toggle_set_mode)
-        self.set_btn.pack(side="left", padx=(0, 2))
-
-        cue_colors = ["#007bff", "#ff8800", "#dc3545", "#6f42c1"]
-        cue_labels = ["IN", "BLD", "DRP", "OUT"]
-        self.cue_buttons = []
-        for i in range(4):
-            btn = tk.Button(loop_cue_row, text=cue_labels[i], bg=cue_colors[i], fg="white", font=("Arial", 6, "bold"),
-                            command=lambda idx=i: self.handle_cue(idx))
-            btn.pack(side="left", expand=True, fill="x", padx=1)
-            self.cue_buttons.append(btn)
-
-        # Quantized Beat-Roll + Beat-Slicer + Build-Up + Echo-Out Macros
-        roll_row = tk.Frame(self.frame, bg="#14141a", padx=2, pady=1)
-        roll_row.pack(fill="x", pady=(0, 1))
-        tk.Label(roll_row, text="ROLL:", fg="#888899", bg="#14141a", font=("Arial", 6, "bold")).pack(side="left", padx=(0, 1))
-        for label, frac in (("1/2", 0.5), ("1/4", 0.25), ("1/8", 0.125), ("1/16", 0.0625)):
-            rb = tk.Button(roll_row, text=label, bg="#252532", fg="#ff4d94", font=("Arial", 6, "bold"))
-            rb.pack(side="left", expand=True, fill="x", padx=1)
-            rb.bind("<ButtonPress-1>", lambda e, f=frac: self.start_beat_loop(f, is_roll=True))
-            rb.bind("<ButtonRelease-1>", lambda e: self.exit_loop(force_slip=True))
-
-        for s_idx in range(4):
-            tk.Button(roll_row, text=f"S{s_idx+1}", bg="#2b2b36", fg="#ffcc00", font=("Arial", 6, "bold"),
-                      command=lambda si=s_idx: self.trigger_beat_slice(si)).pack(side="left", padx=1)
-
-        self.buildup_btn = tk.Button(roll_row, text="BUILD", bg="#2b2b36", fg="#ff8800", font=("Arial", 6, "bold"),
-                                     command=self.trigger_buildup_macro)
-        self.buildup_btn.pack(side="right", padx=(2, 0))
-
-        self.echo_out_btn = tk.Button(roll_row, text="ECHO-OUT", bg="#2b2b36", fg="#00d4ff", font=("Arial", 6, "bold"),
-                                      command=self.trigger_echo_out)
-        self.echo_out_btn.pack(side="right", padx=(2, 0))
-
-        # Middle Panel: EQ + Filter | Tempo | VU | Vol
-        mid_panel = tk.Frame(self.frame, bg="#1e1e24")
-        mid_panel.pack(fill="both", expand=True, pady=1)
-
-        eq_box = tk.Frame(mid_panel, bg="#18181d", padx=4, pady=1)
-        eq_box.pack(side="left", fill="both", expand=True, padx=(0, 3))
-
-        self.low_slider = self._make_eq_slider(eq_box, "LOW", 0.0, 2.0, 1.0)
-        self.mid_slider = self._make_eq_slider(eq_box, "MID", 0.0, 2.0, 1.0)
-        self.high_slider = self._make_eq_slider(eq_box, "HIGH", 0.0, 2.0, 1.0)
-        self.filter_slider = self._make_eq_slider(eq_box, "FLTR", -1.0, 1.0, 0.0)
-
-        btn_row = tk.Frame(eq_box, bg="#18181d")
-        btn_row.pack(fill="x", pady=(1, 0))
-        tk.Button(btn_row, text="Apply DSP", command=self.apply_dsp_async,
-                  bg="#ff8800", fg="black", font=("Arial", 7, "bold")).pack(side="left", expand=True, fill="x", padx=(0, 2))
-        tk.Button(btn_row, text="Reset", command=self.reset_dsp,
-                  bg="#444452", fg="white", font=("Arial", 7, "bold")).pack(side="right", padx=(2, 0))
-
-        # Tempo Slider
-        pitch_box = tk.Frame(mid_panel, bg="#18181d", padx=2, pady=1)
-        pitch_box.pack(side="left", fill="y", padx=2)
-        tk.Label(pitch_box, text="BPM", fg="#aaaaaa", bg="#18181d", font=("Arial", 6, "bold")).pack()
-        self.pitch_slider = tk.Scale(pitch_box, from_=20.0, to=-20.0, resolution=0.1, orient="vertical",
-                                     command=self.on_pitch_slide, bg="#18181d", fg="white",
-                                     highlightthickness=0, troughcolor="#121216",
-                                     sliderlength=14, width=11, length=54, showvalue=False)
-        self.pitch_slider.set(0.0)
-        self.pitch_slider.pack()
-
-        # VU-Meter
-        vu_box = tk.Frame(mid_panel, bg="#1e1e24")
-        vu_box.pack(side="left", fill="y", padx=2)
-        tk.Label(vu_box, text="VU", fg="#aaaaaa", bg="#1e1e24", font=("Arial", 6, "bold")).pack()
-        self.vu_canvas = tk.Canvas(vu_box, width=8, height=54, bg="#101014", highlightthickness=1, highlightbackground="#33333d")
-        self.vu_canvas.pack(pady=1)
-
-        # Volume Fader
-        vol_box = tk.Frame(mid_panel, bg="#1e1e24")
-        vol_box.pack(side="right", fill="y", padx=(2, 0))
-        tk.Label(vol_box, text="VOL", fg="#aaaaaa", bg="#1e1e24", font=("Arial", 6, "bold")).pack()
-        self.vol_slider = tk.Scale(vol_box, from_=100, to=0, orient="vertical", command=self.on_volume_change,
-                                   bg="#1e1e24", fg="white", highlightthickness=0, troughcolor="#121216",
-                                   sliderlength=16, width=14, length=54)
-        self.vol_slider.set(85)
-        self.vol_slider.pack()
+        self.vu_level = 0.0
+        self.track_label = ControlState(text="No track loaded")
+        self.time_label = ControlState(text="00:00 / 00:00")
+        self.key_badge = ControlState(text="KEY: --")
+        self.bpm_label = ControlState(text="-- BPM")
+        self.energy_badge = ControlState(text="E-")
+        for name in ("keylock_btn", "pfl_btn", "slip_btn", "stem_btn", "play_btn", "sync_btn", "kill_btn", "echo_btn", "reverb_btn", "gate_btn", "crush_btn", "flange_btn", "exit_loop_btn", "set_btn", "buildup_btn", "echo_out_btn"):
+            setattr(self, name, ControlState())
+        self.cue_buttons = [ControlState(text=n) for n in ("IN", "BLD", "DRP", "OUT")]
+        self.low_slider = ValueControl(0, 2, 1, .1, lambda _: self.apply_dsp_async())
+        self.mid_slider = ValueControl(0, 2, 1, .1, lambda _: self.apply_dsp_async())
+        self.high_slider = ValueControl(0, 2, 1, .1, lambda _: self.apply_dsp_async())
+        self.filter_slider = ValueControl(-1, 1, 0, .1, lambda _: self.apply_dsp_async())
+        self.pitch_slider = ValueControl(20, -20, 0, .1, self.on_pitch_slide)
+        self.vol_slider = ValueControl(100, 0, 85, 1, self.on_volume_change)
 
 
-    def _make_eq_slider(self, parent, name, f_min, f_max, default_val):
-        row = tk.Frame(parent, bg="#18181d")
-        row.pack(fill="x", pady=0)
-        tk.Label(row, text=name, width=4, fg="white", bg="#18181d", font=("Arial", 6, "bold")).pack(side="left")
-        s = tk.Scale(row, from_=f_min, to=f_max, resolution=0.1, orient="horizontal",
-                     bg="#18181d", fg="white", highlightthickness=0, troughcolor="#121216",
-                     sliderlength=11, width=7, showvalue=False)
-        s.set(default_val)
-        s.pack(side="right", expand=True, fill="x")
-        return s
+
 
 
     def trigger_beat_slice(self, slice_idx: int):
@@ -341,7 +127,7 @@ class DJDeckPart1:
             return
         self.filter_slider.set(round(min(0.85, (step + 1) * 0.1), 1))
         self.apply_dsp_async()
-        self.frame.after(280, lambda: self._step_buildup(step + 1))
+        self.root.after(280, lambda: self._step_buildup(step + 1))
 
 
     def grab_loop_to_sampler(self):
@@ -466,7 +252,7 @@ class DJDeckPart1:
             return
         new_vol = max(0, int(self.vol_slider.get() * 0.82))
         self.vol_slider.set(new_vol)
-        self.frame.after(220, lambda: self._step_echo_out(step + 1))
+        self.root.after(220, lambda: self._step_echo_out(step + 1))
 
 
     def toggle_bass_kill(self):
@@ -511,47 +297,12 @@ class DJDeckPart1:
         self.apply_dsp_async()
 
 
-    def _draw_jog_wheel(self):
-        self.jog_canvas.delete("all")
-        s = self.jog_size
-        cx, cy = s // 2, s // 2
-        r = cx - 2
-        self.jog_canvas.create_oval(cx - r, cy - r, cx + r, cy + r, fill="#111115", outline=self.accent_color, width=2)
-        self.jog_canvas.create_oval(cx - 5, cy - 5, cx + 5, cy + 5, fill=self.accent_color, outline="")
-
-        rad = math.radians(self.jog_angle)
-        x2 = cx + int((r - 3) * math.cos(rad))
-        y2 = cy + int((r - 3) * math.sin(rad))
-        self.jog_canvas.create_line(cx, cy, x2, y2, fill="#ffffff", width=2)
 
 
-    def _on_jog_press(self, event):
-        self.last_jog_x = event.x
-        if self.slip_mode and self.is_playing:
-            self.slip_anchor_time = time.monotonic()
-            self.slip_anchor_sample = self._current_sample_index()
 
 
-    def _on_jog_drag(self, event):
-        if self.processed_samples is None or self.last_jog_x is None:
-            return
-        dx = event.x - self.last_jog_x
-        self.last_jog_x = event.x
-        self.jog_angle = (self.jog_angle + dx * 6) % 360
-        self._draw_jog_wheel()
-
-        nudge_samples = int(dx * 0.015 * SAMPLE_RATE)
-        total = len(self.processed_samples)
-        new_pos = max(0, min(total - 1000, self._current_sample_index() + nudge_samples))
-        self.seek_to_ratio(new_pos / float(total))
 
 
-    def _on_jog_release(self, event):
-        if self.slip_mode and self.is_playing and self.processed_samples is not None:
-            elapsed = int((time.monotonic() - self.slip_anchor_time) * SAMPLE_RATE)
-            target_sample = (self.slip_anchor_sample + elapsed) % len(self.processed_samples)
-            self.seek_to_ratio(target_sample / float(len(self.processed_samples)))
-            self.redraw_waveform()
 
 
     def start_beat_loop(self, beats: float, is_roll: bool = False):
@@ -605,13 +356,12 @@ class DJDeckPart1:
     def exit_loop(self, force_slip: bool = False):
         if not self.loop_active or self.processed_samples is None:
             return
+        cur_sample = self._current_sample_index()
         self.loop_active = False
         self.exit_loop_btn.config(bg="#444452", fg="white")
         if self.slip_mode or force_slip:
             elapsed = int((time.monotonic() - self.slip_anchor_time) * SAMPLE_RATE)
             cur_sample = (self.slip_anchor_sample + elapsed) % len(self.processed_samples)
-        else:
-            cur_sample = self._current_sample_index()
         self.seek_to_ratio(cur_sample / float(len(self.processed_samples)))
         self.redraw_waveform()
 

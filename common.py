@@ -210,5 +210,21 @@ def format_time(seconds: float) -> str:
     return f"{sec // 60:02d}:{sec % 60:02d}"
 
 
+HELP_MANUAL_TEXT = """PyDJ ULTRA-ULTRA SINGULARITY (v11.0) — COMPLETE USER MANUAL
+
+1. QUICK START (WINDOWS & SAMSUNG GALAXY S24)
+- Windows: `pip install pygame numpy` -> `python pydj_ultra_infinity_v11.py`
+- Samsung Galaxy S24 (Pydroid 3): Rotate to Landscape and tap ` STAGE` for oversized touch controls.
+
+2. NEW IN v11.0 ULTRA-ULTRA SINGULARITY
+- SMART AI-MIX ASSISTANT (` AI-MIX`): Automatically picks the harmonically compatible & energy-matched next track from your Crate, loads it into the idle deck, BPM-syncs it, and performs a smooth crossfade!
+- SMART PHRASE CUES (`IN`, `BLD`, `DRP`, `OUT`): Automatically detects Intro, Build-Up, Main Drop, and Outro sections on every track.
+- BEAT-SYNCED CLUB LIGHTSHOW (` LIGHTS` Tab): Real-time 8-head moving DMX/Strobe lighting rig driven by bass/mid/high energy.
+- SYNTH ARPEGGIATOR (`ARP: ON` in ` SYNTH` Tab): Plays beat-locked 1/16th trance/house arpeggios synced to your active deck BPM.
+- CRATE SORTER (`SORT`): Sort your DJ Crate by BPM, Camelot Key, or Energy Level (`⚡E1–E10`).
+"""
+
+
+
 import subprocess
 from tkinter import messagebox

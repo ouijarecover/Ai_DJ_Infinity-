@@ -1,6 +1,3 @@
-from pathlib import Path
-from tkinter import ttk
-
 from common import *
 from deck import DJDeck
 from sampler import SynthSampler, LiveLeadSynth
@@ -8,105 +5,15 @@ from sampler import SynthSampler, LiveLeadSynth
 class DJMixerAppPart2:
     def _reset_xy_pad(self):
         self.xy_x, self.xy_y = 0.5, 0.0
-        self.xy_canvas.delete("all")
-        self.xy_status.config(text="X: Filter Neutral | Y: Dry")
         for deck in self.all_decks():
-            if deck.raw_samples is not None:
-                deck.filter_slider.set(0.0)
-                deck.apply_dsp_async()
+            deck.filter_slider.set(0.)
 
 
-    def _build_stage_tab(self, parent):
-        bar = tk.Frame(parent, bg="#1e1e24")
-        bar.pack(expand=True, fill="both")
-
-        tk.Button(bar, text="▶/⏸ LEFT", bg="#00d4ff", fg="black", font=("Arial", 10, "bold"),
-                  command=lambda: self.get_visible_left_deck().play_pause()).pack(side="left", expand=True, fill="both", padx=2)
-        tk.Button(bar, text=" SYNC L", bg="#008080", fg="white", font=("Arial", 9, "bold"),
-                  command=lambda: self.sync_decks(self.get_visible_left_deck())).pack(side="left", expand=True, fill="both", padx=2)
-
-        tk.Button(bar, text="◀ 100% L", bg="#2b2b36", fg="#00d4ff", font=("Arial", 9, "bold"),
-                  command=lambda: self.crossfader.set(-100)).pack(side="left", expand=True, fill="both", padx=2)
-        tk.Button(bar, text="50 / 50", bg="#2b2b36", fg="white", font=("Arial", 9, "bold"),
-                  command=lambda: self.crossfader.set(0)).pack(side="left", expand=True, fill="both", padx=2)
-        tk.Button(bar, text="100% R ▶", bg="#2b2b36", fg="#ff4d94", font=("Arial", 9, "bold"),
-                  command=lambda: self.crossfader.set(100)).pack(side="left", expand=True, fill="both", padx=2)
-
-        tk.Button(bar, text=" HORN", bg="#6f42c1", fg="white", font=("Arial", 9, "bold"),
-                  command=lambda: self.sampler.play_idx(0, self.master_volume)).pack(side="left", expand=True, fill="both", padx=2)
-        tk.Button(bar, text=" DROP", bg="#ff8800", fg="black", font=("Arial", 9, "bold"),
-                  command=lambda: self.sampler.play_idx(5, self.master_volume)).pack(side="left", expand=True, fill="both", padx=2)
-
-        tk.Button(bar, text=" SYNC R", bg="#b30059", fg="white", font=("Arial", 9, "bold"),
-                  command=lambda: self.sync_decks(self.get_visible_right_deck())).pack(side="left", expand=True, fill="both", padx=2)
-        tk.Button(bar, text="▶/⏸ RIGHT", bg="#ff4d94", fg="black", font=("Arial", 10, "bold"),
-                  command=lambda: self.get_visible_right_deck().play_pause()).pack(side="left", expand=True, fill="both", padx=2)
 
 
-    def _build_studio_tab(self, parent):
-        ctrl = tk.Frame(parent, bg="#1e1e24")
-        ctrl.pack(side="left", fill="y", padx=(0, 6))
-
-        r1 = tk.Frame(ctrl, bg="#1e1e24")
-        r1.pack(fill="x", pady=1)
-        self.autogain_btn = tk.Button(r1, text="AUTO-GAIN: ON", bg="#00ff88", fg="black", font=("Arial", 6, "bold"),
-                                      command=self.toggle_auto_gain)
-        self.autogain_btn.pack(side="left", padx=1)
-        self.limiter_btn = tk.Button(r1, text="LIMITER: ON", bg="#00d4ff", fg="black", font=("Arial", 6, "bold"),
-                                     command=self.toggle_limiter)
-        self.limiter_btn.pack(side="left", padx=1)
-
-        r2 = tk.Frame(ctrl, bg="#1e1e24")
-        r2.pack(fill="x", pady=1)
-        self.wide_btn = tk.Button(r2, text="WIDE: OFF", bg="#2b2b36", fg="#cccccc", font=("Arial", 6, "bold"),
-                                  command=self.toggle_stereo_wide)
-        self.wide_btn.pack(side="left", padx=1)
-        self.sub_btn = tk.Button(r2, text="SUB+: OFF", bg="#2b2b36", fg="#cccccc", font=("Arial", 6, "bold"),
-                                 command=self.toggle_sub_enhance)
-        self.sub_btn.pack(side="left", padx=1)
-
-        r3 = tk.Frame(ctrl, bg="#1e1e24")
-        r3.pack(fill="x", pady=1)
-        tk.Button(r3, text=" SAVE SNAPSHOT", bg="#6f42c1", fg="white", font=("Arial", 6, "bold"),
-                  command=self.save_session_snapshot).pack(side="left", padx=1)
-        tk.Button(r3, text=" LOAD SNAPSHOT", bg="#33333d", fg="#ffcc00", font=("Arial", 6, "bold"),
-                  command=self.load_session_snapshot).pack(side="left", padx=1)
-        tk.Label(r3, text=self.midi_status_text, fg="#ffcc00", bg="#1e1e24", font=("Arial", 6, "bold")).pack(side="left", padx=3)
-
-        hist_box = tk.Frame(parent, bg="#14141a", padx=4, pady=2)
-        hist_box.pack(side="right", expand=True, fill="both")
-        tk.Label(hist_box, text=" LIVE SETLIST HISTORY (PyDJ_Setlist.txt):",
-                 fg="#aaaaaa", bg="#14141a", font=("Arial", 6, "bold")).pack(anchor="w")
-        self.history_list = tk.Listbox(hist_box, height=2, bg="#0d0d11", fg="#00ff88", font=("Consolas", 7), highlightthickness=0)
-        self.history_list.pack(expand=True, fill="both")
 
 
-    def open_help(self):
-        window = getattr(self, "_help_window", None)
-        if window is not None and window.winfo_exists():
-            window.deiconify()
-            window.lift()
-            return
-        window = self._help_window = tk.Toplevel(self.root)
-        window.title("PyDJ Help")
-        window.geometry(f"{min(740, window.winfo_screenwidth())}x{min(620, window.winfo_screenheight())}")
-        tk.Button(window, text="Close", command=window.destroy).pack(side="bottom")
-        window.bind("<Escape>", lambda event: window.destroy())
-        tabs = ttk.Notebook(window)
-        tabs.pack(expand=True, fill="both")
-        guide = ttk.Frame(tabs)
-        copyright_page = ttk.Frame(tabs)
-        tabs.add(guide, text="User Guide")
-        tabs.add(copyright_page, text="Copyright")
-        ttk.Label(copyright_page, text="(c) Copyright  Ouija Recover.").pack(expand=True)
-        txt = scrolledtext.ScrolledText(guide, padx=14, pady=10, bg="#0d0d11", fg="#dddddd", font=("Arial", 11), wrap="word")
-        try:
-            manual = Path(__file__).with_name("HELP.txt").read_text(encoding="utf-8")
-        except OSError as error:
-            manual = f"Could not open HELP.txt. Keep it beside main.py.\n{error}"
-        txt.insert("1.0", manual)
-        txt.config(state="disabled")
-        txt.pack(expand=True, fill="both")
+
 
 
     def save_session_snapshot(self):
@@ -325,52 +232,6 @@ class DJMixerAppPart2:
             self.seq_step = (s + 1) % 16
 
 
-    def _update_zoom_waveforms(self):
-        self.zoom_canvas.delete("all")
-        w = max(20, self.zoom_canvas.winfo_width())
-        h = 24
-        mid = h // 2
-        cx = w // 2
-        self.zoom_canvas.create_line(0, mid, w, mid, fill="#22222c")
-
-        window_samples = int(1.0 * SAMPLE_RATE)
-        bins = 90
-        step = max(1, (window_samples * 2) // bins)
-        bar_w = w / float(bins)
-
-        left_d = self.get_visible_left_deck()
-        right_d = self.get_visible_right_deck()
-        for deck, is_top in ((left_d, True), (right_d, False)):
-            if deck.processed_samples is None:
-                continue
-            cur = deck._current_sample_index()
-            total = len(deck.processed_samples)
-            for b in range(bins):
-                sample_pos = cur - window_samples + (b * step)
-                if 0 <= sample_pos < total - step:
-                    seg = deck.processed_samples[sample_pos:sample_pos + step]
-                    amp = min(1.0, float(np.max(np.abs(seg))) / 32768.0)
-                    bh = max(1, int(amp * (mid - 2)))
-                    x = b * bar_w
-                    if is_top:
-                        self.zoom_canvas.create_line(x, mid - bh, x, mid, fill=deck.accent_color, width=max(1, int(bar_w)))
-                    else:
-                        self.zoom_canvas.create_line(x, mid, x, mid + bh, fill=deck.accent_color, width=max(1, int(bar_w)))
-
-        self.zoom_canvas.create_line(cx, 0, cx, h, fill="#ffffff", width=2)
-
-        self.phase_canvas.delete("all")
-        pw, ph = 130, 14
-        self.phase_canvas.create_line(pw // 2, 0, pw // 2, ph, fill="#555566")
-        if left_d.is_playing and right_d.is_playing and left_d.effective_bpm > 0 and right_d.effective_bpm > 0:
-            spb_l = (60.0 / left_d.effective_bpm) * SAMPLE_RATE
-            spb_r = (60.0 / right_d.effective_bpm) * SAMPLE_RATE
-            phase_l = (left_d._current_sample_index() % spb_l) / spb_l
-            phase_r = (right_d._current_sample_index() % spb_r) / spb_r
-            diff = ((phase_l - phase_r + 0.5) % 1.0) - 0.5
-            px = int((pw // 2) + diff * (pw - 12))
-            p_col = "#00ff88" if abs(diff) < 0.08 else "#ffcc00"
-            self.phase_canvas.create_rectangle(px - 4, 2, px + 4, ph - 2, fill=p_col, outline="")
 
 
     def add_to_playlist(self):
@@ -506,42 +367,9 @@ class DJMixerAppPart2:
 
 
     def _update_spectrum_analyzer(self):
-        self.spec_canvas.delete("all")
-        w, h = 90, 22
-        combined = np.zeros(1024, dtype=np.float32)
-        active = False
+        peak = max((d.vu_level for d in self.all_decks()), default=0.)
+        self.clip_lbl.config(text=f"{20*math.log10(max(peak,1e-5)):.0f} dB")
 
-        for deck in self.all_decks():
-            if deck.is_playing and not deck.is_paused and deck.processed_samples is not None:
-                idx = deck._current_sample_index()
-                seg = deck.processed_samples[idx:min(len(deck.processed_samples), idx + 1024)]
-                if len(seg) == 1024:
-                    combined += seg.mean(axis=1) * deck.effective_gain
-                    active = True
-
-        if not active:
-            self.clip_lbl.config(text="-inf", fg="#666677")
-            return
-
-        peak_norm = float(np.max(np.abs(combined))) / 32768.0
-        if peak_norm >= 0.96:
-            self.clip_lbl.config(text="CLIP!", fg="#ff3355")
-        else:
-            db_val = 20.0 * math.log10(max(1e-4, peak_norm))
-            self.clip_lbl.config(text=f"{db_val:+.0f}dB", fg="#00ff88" if db_val < -3 else "#ffcc00")
-
-        fft_vals = np.abs(np.fft.rfft(combined / 32768.0))[:256]
-        band_edges = np.geomspace(1, 255, self.spec_bars + 1).astype(int)
-        bar_w = w / float(self.spec_bars)
-
-        for i in range(self.spec_bars):
-            s_i, e_i = band_edges[i], max(band_edges[i] + 1, band_edges[i + 1])
-            mag = float(np.mean(fft_vals[s_i:e_i])) * 0.18
-            bar_h = min(h - 2, int(mag * h))
-            color = "#00d4ff" if i < 5 else ("#00ff88" if i < 11 else "#ff4d94")
-            x1 = i * bar_w + 1
-            x2 = (i + 1) * bar_w - 1
-            self.spec_canvas.create_rectangle(x1, h - bar_h, x2, h, fill=color, outline="")
 
 
     def _bind_keyboard_shortcuts(self):
@@ -581,6 +409,8 @@ class DJMixerAppPart2:
         if target_deck.active_sound is not None and not target_deck.is_playing:
             target_deck.play_pause()
 
+        self._fade_start = time.monotonic()
+        self._fade_from = cur
         self.automix_active = True
         self.automix_btn.config(bg="#00d4ff", fg="black")
 

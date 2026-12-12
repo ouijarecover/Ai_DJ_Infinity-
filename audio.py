@@ -83,6 +83,7 @@ class LiveEngine:
         if sub:
             m=master.mean(axis=1); master+=np.convolve(np.pad(m,(22,22)),np.ones(45)/45,'valid')[:,None]*.25
         master=np.tanh(master) if limiter else np.clip(master,-1,1)
+        self.meter_block=master.copy()
         out[:,:2]=master
         if self.output_channels==4: out[:,2:]=np.clip(cue,-1,1)
         q=self.record
@@ -111,18 +112,18 @@ def decode_pcm(path):
                 b=np.frombuffer(raw,np.uint8).reshape(-1,3).astype(np.int32)
                 v=b[:,0]|(b[:,1]<<8)|(b[:,2]<<16); data=((v^0x800000)-0x800000).astype(np.float32)/8388608
             elif width==4: data=np.frombuffer(raw,'<i4').astype(np.float32)/2147483648
-            else: raise ValueError('Unsupported WAV format')
+            else: raise ValueError('Niet-ondersteund WAV-formaat')
             data=data.reshape(-1,channels)
         except Exception as exc2:
             errors.append(str(exc2))
             try:
                 import shutil
                 exe=shutil.which('ffmpeg')
-                if not exe: raise RuntimeError('FFmpeg was not found')
+                if not exe: raise RuntimeError('FFmpeg is missing')
                 proc=subprocess.run([exe,'-v','error','-i',str(path),'-f','s16le','-ac','2','-ar',str(SAMPLE_RATE),'-'],capture_output=True,check=True)
                 return np.frombuffer(proc.stdout,'<i2').reshape(-1,2).copy()
             except Exception as exc3:
-                raise RuntimeError('Could not read the audio file. Try a PCM WAV file or install soundfile for other formats. '+str(exc3)) from exc2
+                raise RuntimeError('Cannot read audio. Use PCM WAV or install soundfile for MP3/FLAC/OGG. '+str(exc3)) from exc2
     if not len(data): raise ValueError('Empty audio file')
     if data.shape[1]==1: data=np.repeat(data,2,axis=1)
     data=data[:,:2]

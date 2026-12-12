@@ -1,6 +1,7 @@
 from common import *
 from mixer import DJMixerApp
 from deck import DJDeck
+from skin_panel import open_panel
 
 class InfinityApp(DJMixerApp):
     def all_decks(self):
@@ -10,21 +11,12 @@ class InfinityApp(DJMixerApp):
         self._mix_pending = False
         self._fade_seconds = 8.0
         super().__init__(root)
-        root.title("PyDJ ULTRA INFINITY v11 — 8 decks")
-        self.title_lbl.config(text="PyDJ ULTRA INFINITY v11")
-        for k, ch in zip("EFGH", (4,5,18,19)):
-            left = k in "EG"
-            deck = DJDeck(self.left_slot if left else self.right_slot, ch, "DECK "+k, "#00d4ff" if left else "#ff4d94", self.update_mix, self.sync_decks, self.log_played_track, self.receive_grabbed_loop)
-            setattr(self, "deck_"+k.lower(), deck)
-        bar = tk.Frame(root,bg="#121216")
-        bar.pack(before=self.left_slot.master,fill="x",padx=8)
-        for k in "ACEGBDFH":
-            tk.Button(bar,text=k,bg="#283443",fg="white",command=lambda k=k:self.select_layer(k)).pack(side="left",expand=True,fill="x")
-        tk.Button(bar,text="PRO FX / CUES",command=self.open_pro, bg="#6f42c1",fg="white").pack(side="left")
-        tk.Button(bar,text="PANIC",command=self.panic,bg="#b02035",fg="white").pack(side="right")
-        tk.Button(bar,text="FOLDER",command=self.import_folder).pack(side="right")
+        for k,ch in zip('EFGH',(4,5,18,19)):
+            deck = DJDeck(root,ch,'DECK '+k,'#00d4ff' if k in 'EG' else '#ff4d94',self.update_mix,self.sync_decks,self.log_played_track,self.receive_grabbed_loop)
+            setattr(self,'deck_'+k.lower(),deck)
         self.update_mix()
-        root.protocol("WM_DELETE_WINDOW",self.close)
+        root.protocol('WM_DELETE_WINDOW',self.close)
+
 
     def get_visible_left_deck(self):
         return getattr(self,"deck_"+self.left_active_layer.lower())
@@ -35,19 +27,11 @@ class InfinityApp(DJMixerApp):
     def switch_deck_layer(self,side,layer):
         self.select_layer(layer)
 
-    def select_layer(self,k):
-        left = k in "ACEG"
-        for d in self.all_decks():
-            if (d.title[-1] in "ACEG") == left:
-                d.frame.pack_forget()
-        if left:
-            self.left_active_layer = k
-        else:
-            self.right_active_layer = k
-        getattr(self,"deck_"+k.lower()).frame.pack(expand=True,fill="both")
-        for name in "acbd":
-            btn = getattr(self,"btn_sel_"+name)
-            btn.config(bg="#00d4ff" if name.upper()==self.left_active_layer else "#ff4d94" if name.upper()==self.right_active_layer else "#2b2b36",fg="black" if name.upper() in (self.left_active_layer,self.right_active_layer) else "white")
+    def select_layer(self, k):
+        if k not in 'ABCDEFGH' or len(k)!=1: return
+        if k in 'ACEG': self.left_active_layer = k
+        else: self.right_active_layer = k
+
 
     def import_folder(self):
         folder = filedialog.askdirectory()
@@ -131,9 +115,7 @@ class InfinityApp(DJMixerApp):
             self.root.after(100, self._ui_loop)
 
     def open_pro(self):
-        win = tk.Toplevel(self.root)
-        win.title("Infinity performance tools")
-        win.configure(bg="#151821")
+        win = open_panel(self, "PRO FX / 16 CUES")
         pick = tk.StringVar(value=self.left_active_layer)
         tk.OptionMenu(win,pick,*"ABCDEFGH").pack(fill="x")
         def deck(): return getattr(self,"deck_"+pick.get().lower())
@@ -144,7 +126,8 @@ class InfinityApp(DJMixerApp):
         tk.Checkbutton(cues,text="Store cue",variable=store).grid(row=0,column=0,columnspan=8,sticky="w")
         def cue(i):
             d=deck()
-            if d.processed_samples is None: return
+            if d.processed_samples is None:
+                status.config(text="Load a track first"); return
             if store.get():
                 d.cue_ratios[i]=d._current_progress_ratio()
                 db=load_cue_database(); key=os.path.abspath(d.current_filepath)
@@ -152,6 +135,8 @@ class InfinityApp(DJMixerApp):
                 d.redraw_waveform(); status.config(text=f"Cue {i+1} saved")
             elif d.cue_ratios[i] is not None:
                 d.loop_active=False; d.seek_to_ratio(d.cue_ratios[i]); d.redraw_waveform()
+                status.config(text=f"Cue {i+1} gekozen")
+            else: status.config(text="Empty cue: select Store cue")
         for i in range(16):
             tk.Button(cues,text=f"CUE {i+1}",bg="#6f42c1",fg="white",command=lambda i=i:cue(i)).grid(row=1+i//8,column=i%8,sticky="ew")
         for i in range(8): cues.columnconfigure(i,weight=1)
@@ -172,6 +157,17 @@ class InfinityApp(DJMixerApp):
         def reverse():
             d=deck();d._reverse=not d._reverse;d.apply_dsp_async();status.config(text=f"Reverse: {d._reverse}")
         tk.Button(win,text="REVERSE",command=reverse).pack(fill="x")
+        live=tk.Frame(win);live.pack(fill='x')
+        def toggle_effect(method, attr, label):
+            d=deck();getattr(d,method)();status.config(text=f"{label}: {'ON' if getattr(d,attr) else 'OFF'}")
+        for label,method,attr in [('ECHO','toggle_echo','echo_enabled'),('REVERB','toggle_reverb','reverb_enabled'),('GATE','toggle_gate','gate_enabled'),('CRUSH','toggle_crush','crush_enabled'),('FLANGER','toggle_flange','flange_enabled'),('BASS KILL','toggle_bass_kill','bass_kill_active')]:
+            tk.Button(live,text=label,command=lambda m=method,a=attr,l=label:toggle_effect(m,a,l)).pack(side='left',expand=True,fill='x')
+        speed=tk.Frame(win);speed.pack(fill='x')
+        tk.Label(speed,text='TEMPO %').pack(side='left')
+        pitch=tk.Scale(speed,from_=-20,to=20,resolution=.1,orient='horizontal',command=lambda v:deck().pitch_slider.set(float(v)))
+        pitch.set(deck().pitch_slider.get());pitch.pack(side='left',expand=True,fill='x')
+        pick.trace_add('write',lambda *_:pitch.set(deck().pitch_slider.get()))
+        tk.Button(speed,text='RESET DSP',command=lambda:(deck().reset_dsp(),status.config(text='DSP reset'))).pack(side='right')
         bpm=tk.Entry(win);bpm.insert(0,"128");bpm.pack(fill="x")
         def set_bpm():
             try:
@@ -195,7 +191,6 @@ class InfinityV12(InfinityApp):
         super().__init__(root)
         root.title('PyDJ ULTRA INFINITY v12 — Live audio & AI Studio')
         self.title_lbl.config(text='PyDJ INFINITY v12')
-        tk.Button(self.top_bar,text='AI STUDIO',command=self.ai_studio,bg='#6f42c1',fg='white').pack(side='left')
         for d in self.all_decks():
             d.apply_dsp_async=lambda d=d:self.live_settings(d)
             d._current_sample_index=lambda d=d:self.position(d)
@@ -207,6 +202,7 @@ class InfinityV12(InfinityApp):
             d.load_from_path=load
             self.live_settings(d)
         self.update_mix()
+        self.root.after(50, self._ui_loop)
     def position(self,d):
         if d.processed_samples is None:return 0
         v=d.channel.voice
@@ -230,7 +226,7 @@ class InfinityV12(InfinityApp):
     def _capture_mix_slice(self,dt): pass # actual callback output is recorded instead
     def toggle_recording(self):
         if self.is_recording:
-            self.engine.record=None; self.is_recording=False; self.rec_queue.put(None);self.rec_thread.join();self.rec_btn.config(text='REC');messagebox.showinfo('Recorder',self.rec_error or f'Saved to: {self.rec_path}\nDropped audio blocks: {self.engine.dropped}');return
+            self.engine.record=None; self.is_recording=False; self.rec_queue.put(None);self.rec_thread.join();self.rec_btn.config(text='REC');messagebox.showinfo('Recorder',self.rec_error or f'Saved: {self.rec_path}\nDropped blocks: {self.engine.dropped}');return
         path=filedialog.asksaveasfilename(defaultextension='.wav',filetypes=[('WAV','*.wav')]);
         if not path:return
         self.rec_path=path;self.rec_error=None;self.rec_queue=queue.Queue(256);self.engine.dropped=0
@@ -250,20 +246,20 @@ class InfinityV12(InfinityApp):
         if self.is_recording:self.toggle_recording()
         super().close(); self.engine.close()
     def ai_studio(self):
-        w=tk.Toplevel(self.root);w.title('AI Studio — local models');pick=tk.StringVar(value=self.left_active_layer);tk.OptionMenu(w,pick,*'ABCDEFGH').pack(fill='x');status=tk.Label(w,text='Demucs / MusicGen — model download required',wraplength=550);status.pack(fill='x')
+        w=open_panel(self, 'AI Studio - local models');pick=tk.StringVar(value=self.left_active_layer);tk.OptionMenu(w,pick,*'ABCDEFGH').pack(fill='x');status=tk.Label(w,text='Demucs / MusicGen — model download required',wraplength=550);status.pack(fill='x')
         def deck():return getattr(self,'deck_'+pick.get().lower())
         def job(kind):
             d=deck();src=d.current_filepath
             if not src or not os.path.isfile(src):status.config(text='Load a track first');return
-            folder=filedialog.askdirectory(title='Choose an AI output folder');
+            folder=filedialog.askdirectory(title='AI output folder');
             if not folder:return
-            status.config(text='Processing track…');gen=d._load_generation
+            status.config(text='AI is processing the track…');gen=d._load_generation
             def worker():
                 try:
                     if kind=='stems':
                         subprocess.run([sys.executable,'-m','demucs','-n','htdemucs','-o',folder,src],check=True)
                         base=os.path.join(folder,'htdemucs',os.path.splitext(os.path.basename(src))[0]);paths={k:os.path.join(base,k+'.wav') for k in ('vocals','drums','bass','other')}
-                        if not all(os.path.isfile(p) for p in paths.values()):raise RuntimeError('Expected stem files are missing')
+                        if not all(os.path.isfile(p) for p in paths.values()):raise RuntimeError('Missing stems')
                         def done():
                             if d._load_generation==gen:d._ai_stems=paths
                             status.config(text='Stems saved: '+base)
@@ -283,6 +279,6 @@ class InfinityV12(InfinityApp):
             d=deck();p=d._ai_stems.get(k)
             if p:
                 paths=d._ai_stems.copy();d.load_from_path(p);d._ai_stems=paths
-            else:status.config(text='Separate the track first. To open another stem file, use Load on the deck.')
-        for k in ('vocals','drums','bass','other'):tk.Button(w,text= 'Load '+k,command=lambda k=k:load_stem(k)).pack(fill='x')
+            else:status.config(text='Separate the track first; load other stems using the file picker.')
+        for k in ('vocals','drums','bass','other'):tk.Button(w,text='Load '+k,command=lambda k=k:load_stem(k)).pack(fill='x')
 

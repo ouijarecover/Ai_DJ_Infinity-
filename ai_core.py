@@ -31,11 +31,11 @@ def plan(tracks, start=None):
 def chat(mode, endpoint, model, key, messages):
     if mode=='Online':
         endpoint='https://api.openai.com/v1/chat/completions'
-        if not key: raise ValueError('Enter your OpenAI API key.')
+        if not key: raise ValueError('Enter your own OpenAI API key.')
     else:
         u=urllib.parse.urlsplit(endpoint)
         if u.scheme!='http' or u.hostname not in ('localhost','127.0.0.1','::1') or u.username or u.password:
-            raise ValueError('Use an HTTP loopback address for the local AI server.')
+            raise ValueError('Offline AI only accepts a local loopback server.')
         key='' # never transmit cloud credentials to local services
     if not model.strip(): raise ValueError('Enter the model name.')
     headers={'Content-Type':'application/json'}

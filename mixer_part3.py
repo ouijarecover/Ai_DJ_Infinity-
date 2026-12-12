@@ -18,7 +18,8 @@ class DJMixerAppPart3:
 
         if self.automix_active:
             cur = self.crossfader.get()
-            nxt = cur + (self.automix_direction * 1.25)
+            fraction = min(1.0, max(0.0, (now - self._fade_start) / self._fade_seconds))
+            nxt = self._fade_from + (100*self.automix_direction - self._fade_from)*fraction
             if (self.automix_direction == 1 and nxt >= 100) or (self.automix_direction == -1 and nxt <= -100):
                 self.crossfader.set(100 if self.automix_direction == 1 else -100)
                 self.automix_active = False
@@ -28,7 +29,6 @@ class DJMixerAppPart3:
 
         self.get_visible_left_deck().update_visual_progress()
         self.get_visible_right_deck().update_visual_progress()
-        self._update_zoom_waveforms()
         self._update_spectrum_analyzer()
         self._update_club_lightshow()
         self.root.after(50, self._ui_loop)
