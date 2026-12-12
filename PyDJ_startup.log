@@ -1,0 +1,129 @@
+
+=== START PyDJ ===
+PyDJ SoundDevice 2026-12-12 16:15:48.434276
+Tkinter openen
+Tkinter geopend
+DJ-interface opbouwen
+DJ-interface geladen
+Traceback (most recent call last):
+  File "c:\Users\OuijaRecover\Desktop\PyDJ_AI_Audio\audio.py", line 174, in start
+    import sounddevice as sd
+ModuleNotFoundError: No module named 'sounddevice'
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "c:\Users\OuijaRecover\Desktop\PyDJ_AI_Audio\main.py", line 55, in start_audio_worker
+    engine.start()
+    ~~~~~~~~~~~~^^
+  File "c:\Users\OuijaRecover\Desktop\PyDJ_AI_Audio\audio.py", line 176, in start
+    raise RuntimeError(' | '.join(errors+[str(exc)])) from exc
+RuntimeError: No module named 'sounddevice'
+
+Traceback (most recent call last):
+  File "c:\Users\OuijaRecover\Desktop\PyDJ_AI_Audio\audio.py", line 174, in start
+    import sounddevice as sd
+ModuleNotFoundError: No module named 'sounddevice'
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "c:\Users\OuijaRecover\Desktop\PyDJ_AI_Audio\main.py", line 55, in start_audio_worker
+    engine.start()
+    ~~~~~~~~~~~~^^
+  File "c:\Users\OuijaRecover\Desktop\PyDJ_AI_Audio\audio.py", line 176, in start
+    raise RuntimeError(' | '.join(errors+[str(exc)])) from exc
+RuntimeError: No module named 'sounddevice'
+
+Traceback (most recent call last):
+  File "c:\Users\OuijaRecover\Desktop\PyDJ_AI_Audio\audio.py", line 174, in start
+    import sounddevice as sd
+ModuleNotFoundError: No module named 'sounddevice'
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "c:\Users\OuijaRecover\Desktop\PyDJ_AI_Audio\main.py", line 55, in start_audio_worker
+    engine.start()
+    ~~~~~~~~~~~~^^
+  File "c:\Users\OuijaRecover\Desktop\PyDJ_AI_Audio\audio.py", line 176, in start
+    raise RuntimeError(' | '.join(errors+[str(exc)])) from exc
+RuntimeError: No module named 'sounddevice'
+
+Traceback (most recent call last):
+  File "c:\Users\OuijaRecover\Desktop\PyDJ_AI_Audio\audio.py", line 174, in start
+    import sounddevice as sd
+ModuleNotFoundError: No module named 'sounddevice'
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "c:\Users\OuijaRecover\Desktop\PyDJ_AI_Audio\main.py", line 55, in start_audio_worker
+    engine.start()
+    ~~~~~~~~~~~~^^
+  File "c:\Users\OuijaRecover\Desktop\PyDJ_AI_Audio\audio.py", line 176, in start
+    raise RuntimeError(' | '.join(errors+[str(exc)])) from exc
+RuntimeError: No module named 'sounddevice'
+
+Traceback (most recent call last):
+  File "c:\Users\OuijaRecover\Desktop\PyDJ_AI_Audio\audio.py", line 174, in start
+    import sounddevice as sd
+ModuleNotFoundError: No module named 'sounddevice'
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "c:\Users\OuijaRecover\Desktop\PyDJ_AI_Audio\main.py", line 55, in start_audio_worker
+    engine.start()
+    ~~~~~~~~~~~~^^
+  File "c:\Users\OuijaRecover\Desktop\PyDJ_AI_Audio\audio.py", line 176, in start
+    raise RuntimeError(' | '.join(errors+[str(exc)])) from exc
+RuntimeError: No module named 'sounddevice'
+
+Traceback (most recent call last):
+  File "c:\Users\OuijaRecover\Desktop\PyDJ_AI_Audio\audio.py", line 174, in start
+    import sounddevice as sd
+ModuleNotFoundError: No module named 'sounddevice'
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "c:\Users\OuijaRecover\Desktop\PyDJ_AI_Audio\main.py", line 55, in start_audio_worker
+    engine.start()
+    ~~~~~~~~~~~~^^
+  File "c:\Users\OuijaRecover\Desktop\PyDJ_AI_Audio\audio.py", line 176, in start
+    raise RuntimeError(' | '.join(errors+[str(exc)])) from exc
+RuntimeError: No module named 'sounddevice'
+
+
+=== START PyDJ ===
+PyDJ SoundDevice 2026-12-12 16:26:55.015498
+Tkinter openen
+Tkinter geopend
+DJ-interface opbouwen
+DJ-interface geladen
+SoundDevice actief
+
+=== START PyDJ ===
+PyDJ SoundDevice 2026-12-12 17:27:29.951805
+Tkinter openen
+Tkinter geopend
+DJ-interface opbouwen
+DJ-interface geladen
+SoundDevice actief
+
+=== START PyDJ ===
+PyDJ SoundDevice 2026-12-12 17:31:17.670075
+Opening Tkinter
+Tkinter is ready
+Building the DJ interface
+DJ interface loaded
+SoundDevice active
+
+=== START PyDJ ===
+PyDJ SoundDevice 2026-12-12 17:33:35.343945
+Opening Tkinter
+Tkinter is ready
+Building the DJ interface
+DJ interface loaded
+SoundDevice active
